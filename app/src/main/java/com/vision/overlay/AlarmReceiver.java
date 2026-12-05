@@ -18,14 +18,12 @@ public class AlarmReceiver extends BroadcastReceiver {
 
         if (currentDay > totalDays) return;
 
-        // 通知无障碍服务去发消息
         if (AutoWeChatService.getInstance() != null) {
             AutoWeChatService.getInstance().sendNow();
         }
 
         sp.edit().putInt("current_day", currentDay + 1).apply();
 
-        // 安排明天的闹钟
         if (currentDay < totalDays) {
             int hour = sp.getInt("hour", 8);
             int minute = sp.getInt("minute", 0);
