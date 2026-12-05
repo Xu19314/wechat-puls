@@ -11,33 +11,27 @@ import java.util.List;
 
 public class AutoWeChatService extends AccessibilityService {
     private Handler handler = new Handler(Looper.getMainLooper());
-    private static AutoWeChatService instance;
+    private boolean isRunning = false;
 
-    public static AutoWeChatService getInstance() {
-        return instance;
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (!isRunning) {
+            isRunning = true;
+            SharedPreferences sp = getSharedPreferences("WeChatAutoConfig", MODE_PRIVATE);
+            String target = sp.getString("target", "文件传输助手");
+            String msg = sp.getString("msg", "你好");
+            int count = Integer.parseInt(sp.getString("count", "1"));
+            int delay = Integer.parseInt(sp.getString("delay", "5"));
+            startSend(target, msg, count, delay);
+        }
     }
 
     @Override
-    protected void onServiceConnected() {
-        instance = this;
-    }
+    public void onInterrupt() {}
 
-    @Override
-    public void onAccessibilityEvent(AccessibilityEvent event) {}
-
-    @Override
-    public void onInterrupt() {
-        instance = null;
-    }
-
-    public void sendNow() {
-        SharedPreferences sp = getSharedPreferences("WeChatAutoConfig", MODE_PRIVATE);
-        String target = sp.getString("target", "文件传输助手");
-        String msg = sp.getString("msg", "你好");
-        executeSend(target, msg);
-    }
-
-    private void executeSend(String target, String msg) {
+    private void startSend(String target, String msg, int count, int delay) {
+        if (count <= 0) { isRunning = false; return; }
+        
         performGlobalAction(GLOBAL_ACTION_HOME);
         handler.postDelayed(() -> {
             openApp("com.tencent.mm");
@@ -51,7 +45,10 @@ public class AutoWeChatService extends AccessibilityService {
                             inputTextToEdit(msg);
                             handler.postDelayed(() -> {
                                 clickNodeByText("发送");
-                                handler.postDelayed(() -> performGlobalAction(GLOBAL_ACTION_BACK), 1000);
+                                handler.postDelayed(() -> {
+                                    performGlobalAction(GLOBAL_ACTION_BACK);
+                                    handler.postDelayed(() -> startSend(target, msg, count - 1, delay), 1000);
+                                }, 1000);
                             }, 1000);
                         }, 1500);
                     }, 1500);
@@ -87,22 +84,35 @@ public class AutoWeChatService extends AccessibilityService {
         return false;
     }
 
+    // 修改后的输入方法，彻底解决找不到符号的报错
     private void inputTextToEdit(String text) {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return;
-        List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByClassName("android.widget.EditText");
-        if (!nodes.isEmpty()) {
-            AccessibilityNodeInfo inputNode = nodes.get(0);
+        
+        AccessibilityNodeInfo inputNode = findEditText(root);
+        
+        if (inputNode != null) {
             inputNode.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
             inputNode.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-            
-            Bundle clearArgs = new Bundle();
-            clearArgs.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
-            inputNode.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, clearArgs);
-
             Bundle arguments = new Bundle();
             arguments.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
             inputNode.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments);
         }
+    }
+
+    // 递归查找 EditText，绝对符合官方规范
+    private AccessibilityNodeInfo findEditText(AccessibilityNodeInfo node) {
+        if (node == null) return null;
+        CharSequence className = node.getClassName();
+        if (className != null && "android.widget.EditText".equals(className.toString())) {
+            return node;
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo result = findEditText(node.getChild(i));
+            if (result != null) {
+                return result;
+            }
+        }
+        return null;
     }
 }
