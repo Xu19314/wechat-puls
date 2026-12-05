@@ -18,8 +18,7 @@ public class AutoWeChatService extends AccessibilityService {
     }
 
     @Override
-    public void onServiceConnected() {
-        super.onServiceConnected();
+    protected void onServiceConnected() {
         instance = this;
     }
 
