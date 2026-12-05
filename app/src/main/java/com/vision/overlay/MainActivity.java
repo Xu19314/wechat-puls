@@ -41,17 +41,18 @@ public class MainActivity extends Activity {
         Button btnSave = new Button(this);
         btnSave.setText("1. 保存并开启无障碍权限");
         btnSave.setOnClickListener(v -> {
+            String daysStr = etDays.getText().toString();
+            int days = daysStr.isEmpty() ? 1 : Integer.parseInt(daysStr);
+
             sp.edit()
               .putString("target", etTarget.getText().toString())
               .putString("msg", etMsg.getText().toString())
-              .putInt("days", Integer.parseInt(etDays.getText().toString()))
+              .putInt("days", days)
               .putInt("hour", setHour).putInt("minute", setMinute)
-              .putInt("current_day", 1) // 重置天数进度
+              .putInt("current_day", 1)
               .apply();
             
-            // 真正启动闹钟
             setAlarm();
-
             Toast.makeText(this, "定时已保存！请开启无障碍", Toast.LENGTH_SHORT).show();
             startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
         });
@@ -59,7 +60,7 @@ public class MainActivity extends Activity {
         setContentView(layout);
 
         Calendar c = Calendar.getInstance();
-        c.add(Calendar.MINUTE, 1); // 默认一分钟后触发，方便测试
+        c.add(Calendar.MINUTE, 1);
         setYear = c.get(Calendar.YEAR); setMonth = c.get(Calendar.MONTH); setDay = c.get(Calendar.DAY_OF_MONTH);
         setHour = c.get(Calendar.HOUR_OF_DAY); setMinute = c.get(Calendar.MINUTE);
         btnTime.setText("发送时间: " + setHour + ":" + String.format("%02d", setMinute));
@@ -88,7 +89,6 @@ public class MainActivity extends Activity {
         Calendar c = Calendar.getInstance();
         c.set(setYear, setMonth, setDay, setHour, setMinute, 0);
         
-        // 如果设定的时间已经过了，就往后推一天
         if (c.getTimeInMillis() < System.currentTimeMillis()) {
             c.add(Calendar.DAY_OF_MONTH, 1);
         }
